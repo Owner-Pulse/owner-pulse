@@ -109,11 +109,10 @@ const ConfirmEnrollmentModal = ({ isOpen, onClose, entry, onConfirmEnrollment, o
             <div className="grid grid-cols-2 gap-3 bg-emerald-50/60 p-3 rounded-xl border border-emerald-200/70">
               <div>
                 <label className="text-[10px] font-bold text-emerald-900 uppercase tracking-wider block mb-1">
-                  Procare Child ID *
+                  Procare Child ID
                 </label>
                 <input
                   type="text"
-                  required
                   placeholder="e.g. 1042"
                   value={form.childId}
                   onChange={(e) => setForm({ ...form, childId: e.target.value })}
@@ -122,17 +121,19 @@ const ConfirmEnrollmentModal = ({ isOpen, onClose, entry, onConfirmEnrollment, o
               </div>
               <div>
                 <label className="text-[10px] font-bold text-emerald-900 uppercase tracking-wider block mb-1">
-                  Procare Person ID *
+                  Procare Person ID
                 </label>
                 <input
                   type="text"
-                  required
                   placeholder="e.g. 5081"
                   value={form.personId}
                   onChange={(e) => setForm({ ...form, personId: e.target.value })}
                   className="w-full bg-white border border-emerald-300 rounded-lg px-3 py-1.5 font-mono text-xs text-emerald-950 focus:outline-none focus:ring-2 focus:ring-emerald-600"
                 />
               </div>
+              <p className="col-span-2 text-[10px] text-emerald-900/80 leading-relaxed">
+                Procare IDs come from your Procare export / CSV import (Child ID, Classroom ID, Employee ID columns). If omitted where optional, Owner Pulse can auto-assign an internal ID.
+              </p>
             </div>
 
             {/* Child Full Name */}

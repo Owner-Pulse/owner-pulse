@@ -130,4 +130,30 @@ export const payrollService = {
     submitPayroll: async (axiosInstance, data) => {
         return payrollService.submit_payroll(axiosInstance, data);
     },
+
+    save_draft: async (axiosInstance, data) => {
+        try {
+            const response = await axiosInstance.post("/director/payroll/draft", data);
+            return response.data;
+        } catch (error) {
+            throw error;
+        }
+    },
+    saveDraft: async (axiosInstance, data) => {
+        return payrollService.save_draft(axiosInstance, data);
+    },
+
+    get_draft: async (axiosInstance, payrollCycleId) => {
+        try {
+            const response = await axiosInstance.get("/director/payroll/draft", {
+                params: { payroll_cycle_id: payrollCycleId },
+            });
+            return response.data;
+        } catch (error) {
+            throw error;
+        }
+    },
+    getDraft: async (axiosInstance, payrollCycleId) => {
+        return payrollService.get_draft(axiosInstance, payrollCycleId);
+    },
 };

@@ -155,7 +155,7 @@ const StaffPage = () => {
 
   const highPtoStaffList = allStaffRoster.filter(s => {
     const used = s.pto_used ?? s.ptoUsed ?? 0;
-    const allowance = s.ptoAllowance || 10;
+    const allowance = s.pto_allowance ?? s.allowance_days ?? s.ptoAllowance ?? s.total_allowance_days ?? 10;
     return (used / allowance) >= 0.7;
   });
   const highPtoCount = highPtoStaffList.length || (metrics.high_pto_usage?.count ?? ptoSummary.high_usage_count ?? 0);

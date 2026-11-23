@@ -5,7 +5,15 @@ import { Clock, Copy, Pencil, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import DeleteConfirmationModal from "@/components/ui/DeleteConfirmationModal";
-import { useDeleteDocumentVault, useDocumentVaultCategories, useDocumentVaultList } from "@/hooks/document-vault.hook";
+import {
+  useApproveVaultDeleteRequest,
+  useDeleteDocumentVault,
+  useDocumentVaultCategories,
+  useDocumentVaultDeleteRequests,
+  useDocumentVaultList,
+  useRejectVaultDeleteRequest,
+} from "@/hooks/document-vault.hook";
+import { useGetUser } from "@/hooks/auth/user-details.hook";
 import { daysBetween, formatDayCountdown, formatExpiryLong, todayYmd } from "@/lib/datetime";
 import DocumentVaultUploadModal from "./document-vault-upload-modal";
 import DocumentVaultEditModal from "./document-vault-edit-modal";
@@ -121,7 +129,7 @@ const Donut = ({ segments, total }) => {
   );
 };
 
-const VaultCard = ({ doc, onOpen, onEdit, onDelete, canManage }) => {
+const VaultCard = ({ doc, onOpen, onEdit, onDelete, canManage, deleteNeedsApproval }) => {
   const status = classify(doc);
   const tone = TONES[status.tone];
   const kind = fileKind(doc);
@@ -173,9 +181,10 @@ const VaultCard = ({ doc, onOpen, onEdit, onDelete, canManage }) => {
             type="button"
             onClick={onDelete}
             className="rounded-full border border-red-200 px-3 py-1 text-xs font-semibold text-red-600 hover:bg-red-50"
+            title={deleteNeedsApproval ? "Requests owner approval" : "Delete document"}
           >
             <Trash2 size={12} className="inline mr-1 -mt-0.5" />
-            Delete
+            {deleteNeedsApproval ? "Request delete" : "Delete"}
           </button>
         </div>
       )}
@@ -187,6 +196,7 @@ const DocumentVaultListPage = () => {
   const role = useVaultRole();
   const navigate = useNavigate();
   const base = role === "owner" ? "/owner" : "/director";
+  const { user } = useGetUser();
 
   const [uploadOpen, setUploadOpen] = useState(false);
   const [uploadCategoryId, setUploadCategoryId] = useState("");
@@ -199,15 +209,30 @@ const DocumentVaultListPage = () => {
   const { categories, isLoading: catsLoading } = useDocumentVaultCategories(role);
   const { documents, pagination, isLoading, isError, refetch } = useDocumentVaultList(role, { per_page: 100 });
   const { remove, isPending: isDeleting } = useDeleteDocumentVault(role);
+  const { requests: deleteRequests, isLoading: deleteRequestsLoading } = useDocumentVaultDeleteRequests(role === "owner");
+  const { approve: approveDelete, isPending: isApprovingDelete } = useApproveVaultDeleteRequest();
+  const { reject: rejectDelete, isPending: isRejectingDelete } = useRejectVaultDeleteRequest();
+
+  const canManageDoc = (doc) => {
+    if (role === "owner") return true;
+    // Directors can manage any non-confidential document they can see
+    return !doc.is_confidential;
+  };
+
+  const deleteNeedsApproval = (doc) => {
+    if (role === "owner") return false;
+    return doc?.uploaded_by?.id !== user?.id;
+  };
 
   const orderedDocuments = useMemo(() => {
+    // expired (most overdue first) → expiring soonest → later → no expiry last
     const rank = (doc) => {
       const status = classify(doc);
       const title = (doc.title || "").toLowerCase();
-      if (status.key === "expired") return [0, status.days ?? 0, title];
-      if (status.days != null) return [1, status.days, title];
+      if (status.key === "expired") return [0, status.days ?? 0, title]; // most overdue = most negative days first
+      if (status.days != null) return [1, status.days, title]; // soonest expiry first
       if (status.key === "no_file") return [2, 0, title];
-      return [3, 0, title];
+      return [3, 0, title]; // no expiry last
     };
     const compare = (a, b) => {
       const left = rank(a);
@@ -348,6 +373,53 @@ const DocumentVaultListPage = () => {
         </div>
       )}
 
+      {role === "owner" && !deleteRequestsLoading && deleteRequests.length > 0 && (
+        <Card className="p-4 border-amber-200 bg-amber-50/60">
+          <p className="text-sm font-semibold text-amber-900">
+            Pending delete approvals ({deleteRequests.length})
+          </p>
+          <p className="mt-1 text-xs text-amber-800">
+            Directors requested removing documents you (or someone else) uploaded. Approve to delete, or reject to keep the file.
+          </p>
+          <ul className="mt-3 space-y-2">
+            {deleteRequests.map((req) => (
+              <li
+                key={req.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-white px-3 py-2"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-gray-900 truncate">
+                    {req.document?.title || `Document #${req.document_id}`}
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    Requested by {req.requested_by?.name || req.requester?.name || "Director"}
+                    {req.notes ? ` · ${req.notes}` : ""}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    disabled={isApprovingDelete || isRejectingDelete}
+                    onClick={() => rejectDelete({ id: req.id })}
+                    className="rounded-full border border-gray-200 px-3 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                  >
+                    Reject
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isApprovingDelete || isRejectingDelete}
+                    onClick={() => approveDelete(req.id)}
+                    className="rounded-full bg-red-600 px-3 py-1 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+                  >
+                    Approve delete
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       {isLoading ? (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {[1, 2, 3, 4].map((i) => (
@@ -378,7 +450,8 @@ const DocumentVaultListPage = () => {
               <VaultCard
                 key={doc.id}
                 doc={doc}
-                canManage
+                canManage={canManageDoc(doc)}
+                deleteNeedsApproval={deleteNeedsApproval(doc)}
                 onOpen={() => navigate(`${base}/document-vault/${doc.id}`)}
                 onEdit={() => setEditing(doc)}
                 onDelete={() => setDeleting(doc)}
@@ -393,7 +466,7 @@ const DocumentVaultListPage = () => {
 
       <div className="grid gap-4 border-t border-gray-200 pt-4 text-xs leading-relaxed text-gray-500 md:grid-cols-3">
         <p className="md:border-r md:border-gray-200 md:pr-4">
-          <span className="font-semibold text-gray-700">Edit / Delete on every card you can change.</span> Edit changes the title, shelf, file, and expiry. Delete asks you to confirm, then removes the file.
+          <span className="font-semibold text-gray-700">Edit / Delete on every card you can change.</span> Directors can edit non-confidential docs. Deleting an owner-uploaded file sends an approval request instead of removing it immediately. Max upload size is 100 MB.
         </p>
         <p className="md:border-r md:border-gray-200 md:pr-4">
           <span className="font-semibold text-violet-700">Purple “On file” cards</span> have no expiry date. Every other card shows the expiry date and the countdown in days.
@@ -425,8 +498,13 @@ const DocumentVaultListPage = () => {
           await remove(deleting.id);
           setDeleting(null);
         }}
-        title="Delete document"
+        title={deleteNeedsApproval(deleting) ? "Request document deletion?" : "Delete document"}
         itemName={deleting?.title}
+        description={
+          deleteNeedsApproval(deleting)
+            ? "You did not upload this document. Deleting it will send a request to the owner for approval."
+            : undefined
+        }
         isLoading={isDeleting}
       />
     </motion.div>

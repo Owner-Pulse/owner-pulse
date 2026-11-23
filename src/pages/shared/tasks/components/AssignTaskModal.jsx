@@ -52,6 +52,7 @@ const AssignTaskModal = ({ onClose, onAssign, currentRole }) => {
   const [priority, setPriority] = useState("medium");
   const [due, setDue] = useState("");
   const [description, setDescription] = useState("");
+  const [files, setFiles] = useState([]);
 
   // Director → Owner: the task fields are step 1, the two escalation questions are step 2
   const [step, setStep] = useState(1);
@@ -89,6 +90,7 @@ const AssignTaskModal = ({ onClose, onAssign, currentRole }) => {
     formData.append("due_date", due);
     formData.append("assigned_to", assignee);
     formData.append("description", description.trim());
+    files.forEach((file) => formData.append("attachments[]", file));
     if (isDirector) {
       Object.entries(cleanEscalation(escalation)).forEach(([key, value]) => {
         formData.append(`escalation[${key}]`, value);
@@ -221,6 +223,19 @@ const AssignTaskModal = ({ onClose, onAssign, currentRole }) => {
                     className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F] focus:border-transparent resize-none"
                   />
                   <FieldError message={errors.description} />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-1">Attachments</label>
+                  <input
+                    type="file"
+                    multiple
+                    onChange={(e) => setFiles(Array.from(e.target.files || []))}
+                    className="w-full text-sm text-gray-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-[#1E3A5F]/10 file:text-[#1E3A5F] file:font-semibold file:text-xs"
+                  />
+                  {files.length > 0 && (
+                    <p className="text-[11px] text-gray-400 mt-1">{files.length} file(s) selected · max 100MB each</p>
+                  )}
                 </div>
               </>
             )}

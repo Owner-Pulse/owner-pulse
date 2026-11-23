@@ -126,12 +126,13 @@ const RemovalForm = ({ onAdd, onClose, isLoading = false }) => {
             <div>
               <label className="block text-xs font-semibold text-gray-500 mb-1.5">Student *</label>
               <SearchableStudentSelect
+                globalSearch
                 students={studentsList}
                 selectedStudentId={form.childId}
                 onSelectStudent={handleSelectStudent}
-                disabled={!selectedClassroomId || activeLoading}
+                disabled={activeLoading}
                 isLoading={isStudentsLoading}
-                placeholder="Search student by name or ID..."
+                placeholder="Search all students by name or ID..."
               />
             </div>
 

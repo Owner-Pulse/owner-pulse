@@ -42,4 +42,19 @@ export const documentVaultService = {
     const response = await axiosInstance.delete(`/${role}/document-vault/${id}`);
     return response.data;
   },
+
+  listDeleteRequests: async (axiosInstance, params = {}) => {
+    const response = await axiosInstance.get("/owner/document-vault/delete-requests", { params });
+    return response.data;
+  },
+
+  approveDeleteRequest: async (axiosInstance, id) => {
+    const response = await axiosInstance.post(`/owner/document-vault/delete-requests/${id}/approve`);
+    return response.data;
+  },
+
+  rejectDeleteRequest: async (axiosInstance, id, notes) => {
+    const response = await axiosInstance.post(`/owner/document-vault/delete-requests/${id}/reject`, { notes });
+    return response.data;
+  },
 };

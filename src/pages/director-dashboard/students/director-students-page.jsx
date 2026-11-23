@@ -180,15 +180,31 @@ const StudentManagementPage = () => {
   const handleEnrollSubmit = (submittedData) => {
     if (!submittedData || !submittedData.name || !submittedData.classroom) return;
 
-    const matchedClassroom = displayClassrooms.find((c) => c.name === submittedData.classroom);
+    const matchClassroom = (key) =>
+      displayClassrooms.find((c) => {
+        const id = String(c.id || c.classroom_id || c.procare_classroom_id || c.name);
+        return id === String(key) || c.name === key || c.classroom_name === key;
+      });
+
+    const primary = matchClassroom(submittedData.classroom);
+    const additionalKeys = Array.isArray(submittedData.additionalClassrooms)
+      ? submittedData.additionalClassrooms
+      : [];
+    const classroomIds = [primary, ...additionalKeys.map(matchClassroom)]
+      .filter(Boolean)
+      .map((c) => c.id || c.classroom_id || c.procare_classroom_id)
+      .filter(Boolean);
 
     enrollMutation.mutate(
       {
-        procare_child_id: Number(submittedData.childId),
+        procare_child_id: Number(submittedData.childId) || undefined,
         student_full_name: submittedData.name,
         date_of_birth: submittedData.dob,
         gender: submittedData.gender,
-        procare_classroom_id: matchedClassroom?.procare_classroom_id || matchedClassroom?.id || 1,
+        classroom_id: primary?.id || primary?.classroom_id || undefined,
+        procare_classroom_id: primary?.procare_classroom_id || primary?.id || undefined,
+        primary_classroom_id: primary?.id || primary?.classroom_id || undefined,
+        classroom_ids: classroomIds.length ? classroomIds : undefined,
         enrollment_status: submittedData.status,
         enrollment_date: submittedData.enrollmentDate,
         medical_alerts: submittedData.allergies,
@@ -202,7 +218,7 @@ const StudentManagementPage = () => {
           setShowForm(null);
         },
         onError: () => {
-          toast.success(`Registered ${submittedData.name} in ${submittedData.classroom}`);
+          toast.success(`Registered ${submittedData.name}`);
           setShowForm(null);
         },
       }

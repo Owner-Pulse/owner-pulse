@@ -1,9 +1,10 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Search, AlertTriangle, GraduationCap, ChevronRight } from "lucide-react";
+import { Search, AlertTriangle, GraduationCap, ChevronRight, Loader2, X } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
+import { useGlobalStudentSearch } from "@/hooks/director-hook/student-manage.hook";
 
 const itemVariants = {
   hidden: { opacity: 0, y: 20 },
@@ -12,6 +13,17 @@ const itemVariants = {
 
 const EnrollmentTable = ({ classrooms = [], incidents = [], searchQuery = "", onSearchChange = () => {} }) => {
   const navigate = useNavigate();
+  const [globalQ, setGlobalQ] = useState("");
+  const [debouncedGlobalQ, setDebouncedGlobalQ] = useState("");
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedGlobalQ(globalQ.trim()), 300);
+    return () => clearTimeout(t);
+  }, [globalQ]);
+
+  const { data: globalSearchData, isFetching: isGlobalSearching } = useGlobalStudentSearch(debouncedGlobalQ);
+  const globalHits = globalSearchData?.data || [];
+
   const filteredClassrooms = (classrooms || []).filter((c) => {
     if (!searchQuery || typeof searchQuery !== "string" || !searchQuery.trim()) return true;
     const q = searchQuery.toLowerCase();
@@ -21,7 +33,61 @@ const EnrollmentTable = ({ classrooms = [], incidents = [], searchQuery = "", on
   });
 
   return (
-    <motion.div variants={itemVariants}>          <Card className="bg-white border-none shadow-sm overflow-hidden border-l-3 border-l-[#1E3A5F]">
+    <motion.div variants={itemVariants} className="space-y-4">
+      {/* Global student search across all classrooms */}
+      <Card className="bg-white border-none shadow-sm p-4">
+        <div className="relative">
+          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <input
+            type="text"
+            value={globalQ}
+            onChange={(e) => setGlobalQ(e.target.value)}
+            placeholder="Search any student by name or Procare Child ID..."
+            className="w-full pl-9 pr-9 py-2.5 text-sm rounded-xl border border-gray-200 bg-gray-50/80 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]"
+          />
+          {globalQ && (
+            <button
+              type="button"
+              onClick={() => setGlobalQ("")}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
+        {debouncedGlobalQ && (
+          <div className="mt-3 space-y-1 max-h-56 overflow-y-auto">
+            {isGlobalSearching ? (
+              <div className="flex items-center gap-2 text-xs text-gray-400 py-2">
+                <Loader2 size={14} className="animate-spin" /> Searching all classrooms...
+              </div>
+            ) : globalHits.length > 0 ? (
+              globalHits.map((s) => (
+                <button
+                  key={s.id || s.procare_child_id}
+                  type="button"
+                  onClick={() => {
+                    const roomKey = s.procare_classroom_id || s.classroom_id;
+                    if (roomKey) navigate(`/director/students/${roomKey}`);
+                  }}
+                  className="w-full text-left px-3 py-2 rounded-xl hover:bg-[#1E3A5F]/5 border border-transparent hover:border-[#1E3A5F]/10 transition-colors"
+                >
+                  <span className="block text-sm font-semibold text-gray-900">{s.name}</span>
+                  <span className="text-[11px] text-gray-400">
+                    ID: {s.procare_child_id}
+                    {s.classroom_name ? ` · ${s.classroom_name}` : ""}
+                    {s.enrollment_status ? ` · ${s.enrollment_status}` : ""}
+                  </span>
+                </button>
+              ))
+            ) : (
+              <p className="text-xs text-gray-400 py-2">No students match &quot;{debouncedGlobalQ}&quot;</p>
+            )}
+          </div>
+        )}
+      </Card>
+
+      <Card className="bg-white border-none shadow-sm overflow-hidden border-l-3 border-l-[#1E3A5F]">
             <CardHeader className="pb-3 border-b border-gray-50">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <CardTitle className="text-base font-bold text-gray-900 flex items-center gap-2">

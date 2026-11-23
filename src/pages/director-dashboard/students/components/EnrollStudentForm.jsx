@@ -3,6 +3,9 @@ import { motion, AnimatePresence } from "framer-motion";
 import { X, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
+const classroomKey = (cls) => String(cls.id || cls.classroom_id || cls.procare_classroom_id || cls.name);
+const classroomLabel = (cls) => cls.name || cls.classroom_name || `Classroom ${classroomKey(cls)}`;
+
 const EnrollStudentForm = ({ onAdd, onClose, displayClassrooms = [], isLoading = false }) => {
   const [formData, setFormData] = useState({
     name: "",
@@ -11,6 +14,7 @@ const EnrollStudentForm = ({ onAdd, onClose, displayClassrooms = [], isLoading =
     dob: "",
     gender: "",
     classroom: "",
+    additionalClassrooms: [],
     parent: "",
     phone: "",
     email: "",
@@ -18,6 +22,15 @@ const EnrollStudentForm = ({ onAdd, onClose, displayClassrooms = [], isLoading =
     enrollmentDate: "",
     allergies: "",
   });
+
+  const toggleAdditional = (key) => {
+    setFormData((prev) => {
+      const next = prev.additionalClassrooms.includes(key)
+        ? prev.additionalClassrooms.filter((k) => k !== key)
+        : [...prev.additionalClassrooms, key];
+      return { ...prev, additionalClassrooms: next };
+    });
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -47,13 +60,11 @@ const EnrollStudentForm = ({ onAdd, onClose, displayClassrooms = [], isLoading =
           </div>
 
           <form onSubmit={handleSubmit} className="p-5 space-y-4 text-xs flex-1">
-            {/* ID Fields */}
             <div className="grid grid-cols-2 gap-3 bg-blue-50/40 p-3 rounded-xl border border-blue-100/60">
               <div>
-                <label className="text-[10px] font-bold text-blue-900 uppercase tracking-wider block mb-1">Procare Child ID *</label>
+                <label className="text-[10px] font-bold text-blue-900 uppercase tracking-wider block mb-1">Procare Child ID</label>
                 <input
                   type="text"
-                  required
                   placeholder="e.g. 1042"
                   value={formData.childId}
                   onChange={(e) => setFormData((prev) => ({ ...prev, childId: e.target.value }))}
@@ -61,19 +72,20 @@ const EnrollStudentForm = ({ onAdd, onClose, displayClassrooms = [], isLoading =
                 />
               </div>
               <div>
-                <label className="text-[10px] font-bold text-blue-900 uppercase tracking-wider block mb-1">Procare Person ID *</label>
+                <label className="text-[10px] font-bold text-blue-900 uppercase tracking-wider block mb-1">Procare Person ID</label>
                 <input
                   type="text"
-                  required
                   placeholder="e.g. 5081"
                   value={formData.personId}
                   onChange={(e) => setFormData((prev) => ({ ...prev, personId: e.target.value }))}
                   className="w-full bg-white border border-blue-200 rounded-xl px-3 py-1.5 font-mono text-xs text-blue-900 focus:outline-none"
                 />
               </div>
+              <p className="col-span-2 text-[10px] text-blue-800/80 leading-relaxed">
+                Procare IDs come from your Procare export / CSV import (Child ID, Classroom ID, Employee ID columns). If omitted where optional, Owner Pulse can auto-assign an internal ID.
+              </p>
             </div>
 
-            {/* Name */}
             <div>
               <label className="text-[10px] font-bold text-gray-500 uppercase block mb-1">Student Full Name *</label>
               <input
@@ -86,7 +98,6 @@ const EnrollStudentForm = ({ onAdd, onClose, displayClassrooms = [], isLoading =
               />
             </div>
 
-            {/* DOB & Gender */}
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="text-[10px] font-bold text-gray-500 uppercase block mb-1">Date of Birth *</label>
@@ -113,20 +124,25 @@ const EnrollStudentForm = ({ onAdd, onClose, displayClassrooms = [], isLoading =
               </div>
             </div>
 
-            {/* Classroom Selector Dropdown & Enrollment Status */}
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="text-[10px] font-bold text-gray-500 uppercase block mb-1">Assign Classroom *</label>
+                <label className="text-[10px] font-bold text-gray-500 uppercase block mb-1">Primary Classroom *</label>
                 <select
                   required
                   value={formData.classroom}
-                  onChange={(e) => setFormData((prev) => ({ ...prev, classroom: e.target.value }))}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-[#1E3A5F]/20 focus:outline-none bg-white"
+                  onChange={(e) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      classroom: e.target.value,
+                      additionalClassrooms: prev.additionalClassrooms.filter((k) => k !== e.target.value),
+                    }))
+                  }
+                  className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-[#1E3A5F]/20 focus:outline-none"
                 >
                   <option value="" disabled>Select Classroom</option>
                   {displayClassrooms.map((cls) => (
-                    <option key={cls.id || cls.name} value={cls.name}>
-                      {cls.name}
+                    <option key={classroomKey(cls)} value={classroomKey(cls)}>
+                      {classroomLabel(cls)}
                     </option>
                   ))}
                 </select>
@@ -148,7 +164,34 @@ const EnrollStudentForm = ({ onAdd, onClose, displayClassrooms = [], isLoading =
               </div>
             </div>
 
-            {/* Enrollment date & Allergies */}
+            <div>
+              <label className="text-[10px] font-bold text-gray-500 uppercase block mb-1.5">
+                Additional Classrooms
+              </label>
+              <p className="text-[10px] text-gray-400 mb-2">e.g. Tutoring, Aftercare — in addition to primary</p>
+              <div className="max-h-36 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/80 p-2 space-y-1">
+                {displayClassrooms
+                  .filter((cls) => classroomKey(cls) !== formData.classroom)
+                  .map((cls) => {
+                    const key = classroomKey(cls);
+                    return (
+                      <label key={key} className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-white cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={formData.additionalClassrooms.includes(key)}
+                          onChange={() => toggleAdditional(key)}
+                          className="rounded border-slate-300 text-[#1E3A5F] focus:ring-[#1E3A5F]"
+                        />
+                        <span className="text-xs text-slate-700">{classroomLabel(cls)}</span>
+                      </label>
+                    );
+                  })}
+                {displayClassrooms.filter((cls) => classroomKey(cls) !== formData.classroom).length === 0 && (
+                  <p className="text-[10px] text-gray-400 px-2 py-1">Select a primary classroom first</p>
+                )}
+              </div>
+            </div>
+
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="text-[10px] font-bold text-gray-500 uppercase block mb-1">Enrollment Date *</label>
@@ -172,7 +215,6 @@ const EnrollStudentForm = ({ onAdd, onClose, displayClassrooms = [], isLoading =
               </div>
             </div>
 
-            {/* Contact parent section */}
             <div className="border-t border-slate-100 pt-3">
               <h4 className="text-[10px] font-extrabold text-blue-650 uppercase tracking-wider mb-2">Primary Parent Contact</h4>
               <div className="space-y-2">
@@ -204,7 +246,6 @@ const EnrollStudentForm = ({ onAdd, onClose, displayClassrooms = [], isLoading =
               </div>
             </div>
 
-            {/* Actions */}
             <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-100 shrink-0">
               <Button
                 type="button"

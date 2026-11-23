@@ -93,16 +93,21 @@ const DirectorStaffManagement = () => {
   // Sync staff roster list
   useEffect(() => {
     if (staffRosterFromApi && Array.isArray(staffRosterFromApi) && staffRosterFromApi.length > 0) {
-      const formattedApiItems = staffRosterFromApi.map((s) => ({
-        ...s,
-        employee_id: s.employee_id || s.procare_employee_id || s.id,
-        name: s.name,
-        role: s.role || "Lead Teacher",
-        ptoAllowance: s.ptoAllowance || s.total_allowance_days || 10,
-        pto_used: s.pto_used ?? s.ptoUsed ?? 0,
-        remaining: (s.total_allowance_days || s.ptoAllowance || 10) - (s.pto_used ?? s.ptoUsed ?? 0),
-        usage_percentage: Math.round(((s.pto_used ?? s.ptoUsed ?? 0) / (s.total_allowance_days || s.ptoAllowance || 10)) * 100)
-      }));
+      const formattedApiItems = staffRosterFromApi.map((s) => {
+        const allowance = s.pto_allowance ?? s.allowance_days ?? s.ptoAllowance ?? s.total_allowance_days ?? 10;
+        const used = s.pto_used ?? s.used_days ?? s.ptoUsed ?? 0;
+        return {
+          ...s,
+          employee_id: s.employee_id || s.procare_employee_id || s.id,
+          name: s.name,
+          role: s.role || "Lead Teacher",
+          ptoAllowance: allowance,
+          pto_allowance: allowance,
+          pto_used: used,
+          remaining: s.remaining_days ?? s.remaining ?? (allowance - used),
+          usage_percentage: s.usage_percentage ?? (allowance > 0 ? Math.round((used / allowance) * 100) : 0),
+        };
+      });
 
       if (rosterPage === 1) {
         setAllStaffRoster(formattedApiItems);
@@ -114,16 +119,21 @@ const DirectorStaffManagement = () => {
         });
       }
     } else if (staffList && staffList.length > 0 && allStaffRoster.length === 0) {
-      const formatted = staffList.map((s) => ({
-        ...s,
-        employee_id: s.employee_id || s.procare_employee_id || s.id,
-        name: s.name,
-        role: s.role || "Lead Teacher",
-        ptoAllowance: s.total_allowance_days || 10,
-        pto_used: s.pto_used ?? s.ptoUsed ?? 0,
-        remaining: (s.total_allowance_days || 10) - (s.pto_used ?? s.ptoUsed ?? 0),
-        usage_percentage: Math.round(((s.pto_used ?? s.ptoUsed ?? 0) / (s.total_allowance_days || 10)) * 100)
-      }));
+      const formatted = staffList.map((s) => {
+        const allowance = s.pto_allowance ?? s.allowance_days ?? s.ptoAllowance ?? s.total_allowance_days ?? 10;
+        const used = s.pto_used ?? s.used_days ?? s.ptoUsed ?? 0;
+        return {
+          ...s,
+          employee_id: s.employee_id || s.procare_employee_id || s.id,
+          name: s.name,
+          role: s.role || "Lead Teacher",
+          ptoAllowance: allowance,
+          pto_allowance: allowance,
+          pto_used: used,
+          remaining: s.remaining_days ?? s.remaining ?? (allowance - used),
+          usage_percentage: s.usage_percentage ?? (allowance > 0 ? Math.round((used / allowance) * 100) : 0),
+        };
+      });
       setAllStaffRoster(formatted);
     }
   }, [directorData, staffList, rosterPage]);

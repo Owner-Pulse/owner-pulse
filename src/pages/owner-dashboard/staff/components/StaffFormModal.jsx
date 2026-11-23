@@ -44,12 +44,16 @@ const formatDateToMMDDYYYY = (dateStr) => {
 const StaffFormModal = ({ isOpen, staff, onSave, onClose, isSubmitting = false }) => {
   const { classrooms = [] } = useGetAllClassrooms();
 
+  const classroomKey = (cls) => String(cls.id || cls.procare_classroom_id || cls.classroom_name || cls.name);
+  const classroomLabel = (cls) => cls.classroom_name || cls.name || cls.title || `Classroom ${classroomKey(cls)}`;
+
   const [form, setForm] = useState({
     name: "",
     employee_id: "",
     role: "Teacher",
     customRole: "",
     classroom: "",
+    additionalClassrooms: [],
     status: "",
     ptoAllowance: "",
     pto_used: "",
@@ -67,12 +71,42 @@ const StaffFormModal = ({ isOpen, staff, onSave, onClose, isSubmitting = false }
       const roleVal = isStandard ? rawRole : "Other";
       const customRoleVal = isStandard ? "" : (rawRole === "Other" ? "" : rawRole);
 
+      const existingClassrooms = Array.isArray(staff.classrooms) ? staff.classrooms : [];
+      const primaryFromPivot = existingClassrooms.find((c) => c.is_primary);
+      const primaryName =
+        primaryFromPivot?.name ||
+        primaryFromPivot?.classroom_name ||
+        staff.primary_assignment ||
+        staff.classroom ||
+        staff.work_area ||
+        "";
+      const primaryMatch = classrooms.find(
+        (c) =>
+          classroomLabel(c) === primaryName ||
+          String(c.id) === String(primaryFromPivot?.id) ||
+          String(c.procare_classroom_id) === String(primaryFromPivot?.procare_classroom_id)
+      );
+      const primaryKey = primaryMatch ? classroomKey(primaryMatch) : primaryName;
+      const additional = existingClassrooms
+        .filter((c) => !c.is_primary)
+        .map((c) => {
+          const match = classrooms.find(
+            (cls) =>
+              String(cls.id) === String(c.id) ||
+              String(cls.procare_classroom_id) === String(c.procare_classroom_id) ||
+              classroomLabel(cls) === (c.name || c.classroom_name)
+          );
+          return match ? classroomKey(match) : String(c.id || c.name);
+        })
+        .filter((k) => k && k !== primaryKey);
+
       setForm({
         name: staff.full_name || staff.name || "",
         employee_id: staff.procare_employee_id || staff.employee_id || "",
         role: roleVal,
         customRole: customRoleVal,
-        classroom: staff.primary_assignment || staff.classroom || staff.work_area || "",
+        classroom: primaryKey,
+        additionalClassrooms: additional,
         status: staff.employment_status || staff.status || "Currently Employed",
         ptoAllowance: staff.pto_allowance ?? staff.ptoAllowance ?? staff.total_allowance_days ?? "",
         pto_used: staff.pto_used ?? staff.ptoUsed ?? "",
@@ -88,6 +122,7 @@ const StaffFormModal = ({ isOpen, staff, onSave, onClose, isSubmitting = false }
         role: "Teacher",
         customRole: "",
         classroom: "",
+        additionalClassrooms: [],
         status: "",
         ptoAllowance: "",
         pto_used: "",
@@ -98,14 +133,23 @@ const StaffFormModal = ({ isOpen, staff, onSave, onClose, isSubmitting = false }
       });
     }
     setError("");
-  }, [staff, isOpen]);
+  }, [staff, isOpen, classrooms]);
 
   const update = (k, v) => setForm((p) => ({ ...p, [k]: v }));
 
+  const toggleAdditional = (key) => {
+    setForm((prev) => {
+      const next = prev.additionalClassrooms.includes(key)
+        ? prev.additionalClassrooms.filter((k) => k !== key)
+        : [...prev.additionalClassrooms, key];
+      return { ...prev, additionalClassrooms: next };
+    });
+  };
+
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!form.name || !form.employee_id) {
-      setError("Staff Name and Employee ID are required.");
+    if (!form.name) {
+      setError("Staff Name is required.");
       return;
     }
 
@@ -121,11 +165,24 @@ const StaffFormModal = ({ isOpen, staff, onSave, onClose, isSubmitting = false }
 
     const finalRole = form.role === "Other" ? form.customRole.trim() : form.role;
 
+    const matchByKey = (key) =>
+      classrooms.find((c) => classroomKey(c) === String(key) || classroomLabel(c) === key);
+
+    const primary = matchByKey(form.classroom);
+    const primaryLabel = primary ? classroomLabel(primary) : form.classroom;
+    const classroomIds = [primary, ...form.additionalClassrooms.map(matchByKey)]
+      .filter(Boolean)
+      .map((c) => c.id || c.procare_classroom_id)
+      .filter(Boolean);
+
     const payload = {
       full_name: form.name,
-      employee_id: Number(form.employee_id) || form.employee_id,
+      ...(form.employee_id ? { employee_id: Number(form.employee_id) || form.employee_id } : {}),
       role: finalRole,
-      primary_assignment: form.classroom,
+      primary_assignment: primaryLabel || form.classroom,
+      classroom_id: primary?.id || undefined,
+      primary_classroom_id: primary?.id || undefined,
+      classroom_ids: classroomIds.length ? classroomIds : undefined,
       employment_status: form.status,
       date_of_birth: formatDateToMMDDYYYY(form.dob),
       hire_date: formatDateToMMDDYYYY(form.hireDate),
@@ -175,16 +232,18 @@ const StaffFormModal = ({ isOpen, staff, onSave, onClose, isSubmitting = false }
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-gray-500 mb-1.5">Employee ID (Procare) *</label>
+                    <label className="block text-xs font-semibold text-gray-500 mb-1.5">Employee ID (Procare)</label>
                     <input
                       type="text"
                       value={form.employee_id}
                       onChange={(e) => update("employee_id", e.target.value)}
                       placeholder="e.g. 102"
                       className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F] font-mono"
-                      required
                       disabled={!!staff}
                     />
+                    <p className="mt-1.5 text-[11px] text-gray-400 leading-relaxed">
+                      Procare IDs come from your Procare export / CSV import (Child ID, Classroom ID, Employee ID columns). If omitted where optional, Owner Pulse can auto-assign an internal ID.
+                    </p>
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-gray-500 mb-1.5">Role *</label>
@@ -216,21 +275,24 @@ const StaffFormModal = ({ isOpen, staff, onSave, onClose, isSubmitting = false }
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-gray-500 mb-1.5">Primary Assignment</label>
+                    <label className="block text-xs font-semibold text-gray-500 mb-1.5">Primary Classroom</label>
                     <select
                       value={form.classroom}
-                      onChange={(e) => update("classroom", e.target.value)}
+                      onChange={(e) =>
+                        setForm((p) => ({
+                          ...p,
+                          classroom: e.target.value,
+                          additionalClassrooms: p.additionalClassrooms.filter((k) => k !== e.target.value),
+                        }))
+                      }
                       className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F] bg-white"
                     >
                       <option value="">Select Classroom...</option>
-                      {classrooms.map((cls) => {
-                        const cName = cls.classroom_name || cls.name || cls.title;
-                        return (
-                          <option key={cls.id || cls.procare_classroom_id || cName} value={cName}>
-                            {cName}
-                          </option>
-                        );
-                      })}
+                      {classrooms.map((cls) => (
+                        <option key={classroomKey(cls)} value={classroomKey(cls)}>
+                          {classroomLabel(cls)}
+                        </option>
+                      ))}
                       <option value="Other">Other</option>
                     </select>
                   </div>
@@ -247,6 +309,29 @@ const StaffFormModal = ({ isOpen, staff, onSave, onClose, isSubmitting = false }
                       <option value="Terminated Negative">Terminated Negative</option>
                       <option value="Laid Off">Laid Off</option>
                     </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-500 mb-1.5">Additional Classrooms</label>
+                  <p className="text-[11px] text-gray-400 mb-2">e.g. Aftercare in addition to VPK Asst</p>
+                  <div className="max-h-32 overflow-y-auto rounded-xl border border-gray-200 bg-gray-50 p-2 space-y-1">
+                    {classrooms
+                      .filter((cls) => classroomKey(cls) !== form.classroom)
+                      .map((cls) => {
+                        const key = classroomKey(cls);
+                        return (
+                          <label key={key} className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-white cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={form.additionalClassrooms.includes(key)}
+                              onChange={() => toggleAdditional(key)}
+                              className="rounded border-gray-300 text-[#1E3A5F] focus:ring-[#1E3A5F]"
+                            />
+                            <span className="text-sm text-gray-700">{classroomLabel(cls)}</span>
+                          </label>
+                        );
+                      })}
                   </div>
                 </div>
 

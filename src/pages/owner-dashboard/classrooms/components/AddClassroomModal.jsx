@@ -55,15 +55,17 @@ const AddClassroomModal = ({ isOpen, form, onFormChange, onSave, onClose, isEdit
 
                 {/* Procare Classroom ID */}
                 <div>
-                  <label className="block text-xs font-semibold text-gray-500 mb-1.5">Procare Classroom ID *</label>
+                  <label className="block text-xs font-semibold text-gray-500 mb-1.5">Procare Classroom ID</label>
                   <input
                     type="text"
-                    required
                     value={form.procareClassroomId}
                     onChange={(e) => onFormChange("procareClassroomId", e.target.value)}
                     placeholder="e.g. 99009"
                     className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F] font-mono"
                   />
+                  <p className="mt-1.5 text-[11px] text-gray-400 leading-relaxed">
+                    Procare IDs come from your Procare export / CSV import (Child ID, Classroom ID, Employee ID columns). If omitted where optional, Owner Pulse can auto-assign an internal ID.
+                  </p>
                 </div>
 
                 {/* Tier (Replaces Program per D-09) */}

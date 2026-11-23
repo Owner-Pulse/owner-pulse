@@ -48,8 +48,12 @@ const DocumentVaultDetailPage = () => {
     }
   }, [document]);
 
-  const canEdit = user?.role === "owner" || document?.uploaded_by?.id === user?.id;
+  const isOwner = user?.role === "owner" || role === "owner";
+  const isUploader = document?.uploaded_by?.id === user?.id;
+  // Directors can edit any non-confidential document they can see
+  const canEdit = isOwner || (document && !document.is_confidential);
   const canDelete = canEdit;
+  const deleteNeedsApproval = !isOwner && !isUploader;
 
   if (isLoading || !form) {
     return (
@@ -89,7 +93,11 @@ const DocumentVaultDetailPage = () => {
   };
 
   const onDelete = async () => {
-    await remove(id);
+    const result = await remove(id);
+    if (result?.data?.pending_approval) {
+      setDeleteOpen(false);
+      return;
+    }
     navigate(`${base}/document-vault`);
   };
 
@@ -239,8 +247,12 @@ const DocumentVaultDetailPage = () => {
         isOpen={deleteOpen}
         onClose={() => setDeleteOpen(false)}
         onConfirm={onDelete}
-        title="Delete document?"
-        description="This removes the file from the vault. This action cannot be undone."
+        title={deleteNeedsApproval ? "Request document deletion?" : "Delete document?"}
+        description={
+          deleteNeedsApproval
+            ? "You did not upload this document. Deleting it will send a request to the owner for approval — the file stays until they approve."
+            : "This removes the file from the vault. This action cannot be undone."
+        }
         isLoading={isDeleting}
       />
     </div>
