@@ -275,6 +275,7 @@ export const useSubmitPayroll = () => {
       queryClient.invalidateQueries({ queryKey: ["director-payroll-overview"] });
       queryClient.invalidateQueries({ queryKey: ["owner-payroll-submissions"] });
       queryClient.invalidateQueries({ queryKey: ["owner-payroll-overview"] });
+      queryClient.invalidateQueries({ queryKey: ["director-payroll-draft"] });
       toast.success(res?.message ?? "Payroll submitted successfully!");
     },
     onError: (err) => {
@@ -283,4 +284,46 @@ export const useSubmitPayroll = () => {
   });
 
   return { submitPayroll, isPending, isError, error };
+};
+
+export const useSavePayrollDraft = () => {
+  const queryClient = useQueryClient();
+
+  const { mutateAsync: saveDraft, isPending, isError, error } = useMutation({
+    mutationKey: ["save-payroll-draft"],
+    mutationFn: (body) => {
+      const axiosInstance = axiosPrivate();
+      return payrollService.saveDraft(axiosInstance, body);
+    },
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ["director-payroll-draft"] });
+      toast.success(res?.message ?? "Payroll draft saved.");
+    },
+    onError: (err) => {
+      toast.error(err?.response?.data?.message ?? "Failed to save payroll draft.");
+    },
+  });
+
+  return { saveDraft, isPending, isError, error };
+};
+
+export const useGetPayrollDraft = (payrollCycleId) => {
+  const { data, isLoading, isError, error, refetch } = useQuery({
+    queryKey: ["director-payroll-draft", payrollCycleId],
+    queryFn: () => {
+      const axiosInstance = axiosPrivate();
+      return payrollService.getDraft(axiosInstance, payrollCycleId);
+    },
+    enabled: !!payrollCycleId,
+    staleTime: 30 * 1000,
+  });
+
+  return {
+    draft: data?.data ?? null,
+    data,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  };
 };

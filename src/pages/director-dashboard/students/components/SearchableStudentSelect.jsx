@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { Search, ChevronDown, Check, Loader2 } from "lucide-react";
+import { useGlobalStudentSearch } from "@/hooks/director-hook/student-manage.hook";
 
 export const getStudentName = (s) => {
   if (!s) return "";
@@ -7,7 +8,7 @@ export const getStudentName = (s) => {
   const first = s["First Name"] || s.first_name || "";
   const last = s["Last Name"] || s.last_name || "";
   if (first || last) return `${first} ${last}`.trim();
-  return s.student_name || s.name || `Student #${s["Child ID"] || s.id}`;
+  return s.student_name || s.name || `Student #${s["Child ID"] || s.procare_child_id || s.id}`;
 };
 
 export const getStudentId = (s) => {
@@ -23,10 +24,24 @@ const SearchableStudentSelect = ({
   isLoading = false,
   placeholder = "Select student...",
   triggerClassName,
+  /** When true, search queries the global API instead of only the provided classroom list */
+  globalSearch = false,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const dropdownRef = useRef(null);
+
+  useEffect(() => {
+    if (!globalSearch) return undefined;
+    const t = setTimeout(() => setDebouncedQuery(searchQuery.trim()), 300);
+    return () => clearTimeout(t);
+  }, [searchQuery, globalSearch]);
+
+  const { data: globalData, isFetching: isGlobalFetching } = useGlobalStudentSearch(
+    globalSearch ? debouncedQuery : "",
+    { enabled: globalSearch && isOpen && debouncedQuery.length >= 1 }
+  );
 
   // Close dropdown on click outside
   useEffect(() => {
@@ -39,8 +54,23 @@ const SearchableStudentSelect = ({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Filter students by ID or Name
+  const globalResults = useMemo(() => {
+    const rows = globalData?.data || [];
+    return rows.map((s) => ({
+      ...s,
+      name: s.name,
+      procare_child_id: s.procare_child_id,
+      classroom_name: s.classroom_name,
+      enrollment_status: s.enrollment_status,
+    }));
+  }, [globalData]);
+
+  // Filter students by ID or Name (local list), or use global API results
   const filteredStudents = useMemo(() => {
+    if (globalSearch) {
+      if (!debouncedQuery) return students;
+      return globalResults.length > 0 ? globalResults : [];
+    }
     if (!searchQuery.trim()) return students;
     const q = searchQuery.toLowerCase().trim();
     return students.filter((s) => {
@@ -48,11 +78,15 @@ const SearchableStudentSelect = ({
       const id = String(getStudentId(s)).toLowerCase();
       return name.includes(q) || id.includes(q);
     });
-  }, [students, searchQuery]);
+  }, [students, searchQuery, globalSearch, debouncedQuery, globalResults]);
 
   const selectedStudent = useMemo(() => {
-    return students.find((s) => String(getStudentId(s)) === String(selectedStudentId));
-  }, [students, selectedStudentId]);
+    const fromLocal = students.find((s) => String(getStudentId(s)) === String(selectedStudentId));
+    if (fromLocal) return fromLocal;
+    return globalResults.find((s) => String(getStudentId(s)) === String(selectedStudentId));
+  }, [students, selectedStudentId, globalResults]);
+
+  const listLoading = isLoading || (globalSearch && isGlobalFetching);
 
   return (
     <div className="relative w-full" ref={dropdownRef}>
@@ -93,18 +127,23 @@ const SearchableStudentSelect = ({
               autoFocus
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search student by name or ID..."
+              placeholder={globalSearch ? "Search all students by name or ID..." : "Search student by name or ID..."}
               className="w-full pl-8 pr-3 py-1.5 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/20 text-gray-800"
             />
           </div>
 
           {/* Student List */}
           <div className="overflow-y-auto space-y-0.5 flex-1 pr-1">
-            {filteredStudents.length > 0 ? (
+            {listLoading ? (
+              <div className="p-3 text-center text-xs text-gray-400 font-medium flex items-center justify-center gap-2">
+                <Loader2 size={14} className="animate-spin" /> Searching...
+              </div>
+            ) : filteredStudents.length > 0 ? (
               filteredStudents.map((s) => {
                 const sId = getStudentId(s);
                 const sName = getStudentName(s);
                 const isSelected = String(sId) === String(selectedStudentId);
+                const room = s.classroom_name || s["Primary Classroom"] || "";
 
                 return (
                   <button
@@ -123,7 +162,10 @@ const SearchableStudentSelect = ({
                   >
                     <div>
                       <span className="block font-semibold">{sName}</span>
-                      {sId && <span className="text-[10px] text-gray-400">Child ID: {sId}</span>}
+                      <span className="text-[10px] text-gray-400">
+                        Child ID: {sId}
+                        {room ? ` · ${room}` : ""}
+                      </span>
                     </div>
                     {isSelected && <Check size={14} className="text-[#1E3A5F]" />}
                   </button>

@@ -15,6 +15,19 @@ export const useGetStudentsByProcareClassroom = (classroomId) => {
   });
 };
 
+// Hook: Global student search across all classrooms (name or Procare Child ID)
+export const useGlobalStudentSearch = (q, options = {}) => {
+  const axiosInstance = axiosPrivate();
+  const query = typeof q === "string" ? q.trim() : "";
+
+  return useQuery({
+    queryKey: ["director-students-global-search", query],
+    queryFn: () => directorStudentManageService.searchStudentsGlobal(axiosInstance, { q: query, per_page: options.per_page || 25 }),
+    enabled: query.length >= 1 && (options.enabled !== false),
+    staleTime: 30 * 1000,
+  });
+};
+
 // Hook: Get Student Data by Tab Type (enrollment, incidents, removals, at_risk)
 export const useGetStudentDataByType = (params = { type: "enrollment", page: 1, per_page: 10 }) => {
   const axiosInstance = axiosPrivate();

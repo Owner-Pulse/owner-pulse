@@ -33,6 +33,7 @@ const EditTaskModal = ({ task, onClose, currentRole, updateTask, isUpdating }) =
   const [status, setStatus] = useState(task.raw?.status || task.status || "pending");
   const [due, setDue] = useState(formattedDueDate);
   const [description, setDescription] = useState(task.description || "");
+  const [files, setFiles] = useState([]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -45,6 +46,7 @@ const EditTaskModal = ({ task, onClose, currentRole, updateTask, isUpdating }) =
     if (assignee) formData.append("assigned_to", assignee);
     formData.append("description", description.trim());
     formData.append("status", status);
+    files.forEach((file) => formData.append("attachments[]", file));
 
     updateTask(
       { id: task.id, payload: formData },
@@ -156,6 +158,19 @@ const EditTaskModal = ({ task, onClose, currentRole, updateTask, isUpdating }) =
                 rows={3}
                 className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F] focus:border-transparent resize-none"
               />
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-1">Add Attachments</label>
+              <input
+                type="file"
+                multiple
+                onChange={(e) => setFiles(Array.from(e.target.files || []))}
+                className="w-full text-sm text-gray-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-[#1E3A5F]/10 file:text-[#1E3A5F] file:font-semibold file:text-xs"
+              />
+              {files.length > 0 && (
+                <p className="text-[11px] text-gray-400 mt-1">{files.length} new file(s) · max 100MB each</p>
+              )}
             </div>
 
             <div className="flex gap-3 pt-2">

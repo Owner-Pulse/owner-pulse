@@ -42,7 +42,19 @@ const StudentDetailsModal = ({ studentId, fallbackStudent, onClose }) => {
   const gender = person.gender || fallbackStudent?.gender || "N/A";
   const comment = person.comment && person.comment !== "None" ? person.comment : null;
 
-  const className = classroom.classroom_name || fallbackStudent?.classroom || "N/A";
+  const classroomsList = Array.isArray(studentData?.classrooms)
+    ? studentData.classrooms
+    : Array.isArray(fallbackStudent?.classrooms)
+      ? fallbackStudent.classrooms
+      : [];
+  const className =
+    (classroomsList.length
+      ? classroomsList.map((c) => c.name || c.classroom_name).filter(Boolean).join(" · ")
+      : null) ||
+    classroom.classroom_name ||
+    fallbackStudent?.classroom_names_label ||
+    fallbackStudent?.classroom ||
+    "N/A";
   const teacher = classroom.teacher || "Not Assigned";
   const program = classroom.program || "Standard";
   const tier = classroom.tier || "N/A";

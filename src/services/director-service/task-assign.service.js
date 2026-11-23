@@ -69,5 +69,18 @@ export const directorTaskAssignService = {
             throw error;
         }
     },
+
+    download_attachment: async (axiosInstance, taskId, attachmentId) => {
+        const response = await axiosInstance.get(
+            `/director/task/${taskId}/attachments/${attachmentId}/download`,
+            { responseType: "blob" }
+        );
+        return response;
+    },
+
+    delete_attachment: async (axiosInstance, taskId, attachmentId) => {
+        const response = await axiosInstance.delete(`/director/task/${taskId}/attachments/${attachmentId}`);
+        return response.data;
+    },
 };
 

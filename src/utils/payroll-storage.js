@@ -1,7 +1,6 @@
 /**
- * @deprecated
- * Payroll data is now fully integrated with backend APIs via TanStack Query hooks.
- * LocalStorage caching, dummy date filters, and mock fallbacks have been removed.
+ * Payroll form helpers. Server-side drafts (GET/POST /director/payroll/draft)
+ * are the source of truth; these helpers only map draft API items ↔ form state.
  */
 
 export const getPayrollHistory = () => [];
@@ -9,3 +8,79 @@ export const savePayrollHistory = () => {};
 export const getPayrollSchedule = () => [];
 export const savePayrollSchedule = () => {};
 
+/**
+ * Map a PayrollSubmissionResource (draft) into director payroll form sections.
+ */
+export const hydrateFormFromDraft = (draft) => {
+  if (!draft || !Array.isArray(draft.items)) {
+    return null;
+  }
+
+  const childCare = [];
+  const otherDed = [];
+  const pto = [];
+  const birthday = [];
+  const hoursToAdd = [];
+  const holidayExceptions = [];
+  let uid = Date.now();
+
+  const nextId = () => {
+    uid += 1;
+    return uid;
+  };
+
+  // Group PTO rows by staff so multi-date entries recombine
+  const ptoByStaff = new Map();
+
+  draft.items.forEach((item) => {
+    const staffId = String(item.staff_id || item.procare_employee_id || "");
+    const type = item.item_type;
+
+    if (type === "child_care_deduction") {
+      childCare.push({ id: nextId(), staffId, amount: item.amount != null ? String(item.amount) : "" });
+    } else if (type === "other_deduction") {
+      otherDed.push({ id: nextId(), staffId, amount: item.amount != null ? String(item.amount) : "" });
+    } else if (type === "pto") {
+      const date = item.date || item.start_date;
+      if (!ptoByStaff.has(staffId)) {
+        ptoByStaff.set(staffId, { id: nextId(), staffId, dates: [] });
+      }
+      if (date) ptoByStaff.get(staffId).dates.push(date);
+    } else if (type === "birthday_extra_off") {
+      birthday.push({
+        id: nextId(),
+        staffId,
+        date: item.date || item.start_date || "",
+      });
+    } else if (type === "adp_hours") {
+      hoursToAdd.push({
+        id: nextId(),
+        staffId,
+        hours: item.hours != null ? String(item.hours) : "",
+        type: item.category_tag || "After-care",
+      });
+    } else if (type === "holiday_exception") {
+      holidayExceptions.push({
+        id: nextId(),
+        staffId,
+        holidayName: item.category_tag || "",
+        date: item.date || item.start_date || "",
+      });
+    }
+  });
+
+  ptoByStaff.forEach((row) => pto.push(row));
+
+  return {
+    childCare,
+    otherDed,
+    pto,
+    birthday,
+    hoursToAdd,
+    holidayExceptions,
+    notes: {
+      preschool: draft.preschool_notes || "",
+      elementary: draft.elementary_notes || "",
+    },
+  };
+};

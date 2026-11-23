@@ -33,10 +33,13 @@ import {
   useGetDirectorPayrollSchedules,
   useGetDirectorPayrollHistory,
   useSubmitPayroll,
+  useSavePayrollDraft,
+  useGetPayrollDraft,
 } from "@/hooks/payroll/payroll.hook";
 import { useGetAllStaffs } from "@/hooks/classroom/classroom.hook";
 import { getStaffName, getStaffId } from "@/pages/owner-dashboard/classrooms/components/SearchableStaffSelect";
 import { daysBetween as calendarDaysBetween, daysFromToday, formatDate } from "@/lib/datetime";
+import { hydrateFormFromDraft } from "@/utils/payroll-storage";
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -70,6 +73,8 @@ const PayrollPage = () => {
   const { schedules: apiSchedules, refetch: refetchSchedules } = useGetDirectorPayrollSchedules();
   const { history: apiHistory } = useGetDirectorPayrollHistory();
   const { submitPayroll: apiSubmitPayroll, isPending: isSubmitting } = useSubmitPayroll();
+  const { saveDraft: apiSaveDraft, isPending: isSavingDraft } = useSavePayrollDraft();
+  const { draft: cycleDraft, isLoading: isDraftLoading } = useGetPayrollDraft(selectedPeriodId || null);
 
   const displaySchedules = useMemo(() => {
     return Array.isArray(apiSchedules) ? apiSchedules : [];
@@ -141,10 +146,49 @@ const PayrollPage = () => {
 
   const [holidayExceptions, setHolidayExceptions] = useState([]);
   const addHE = () => setHolidayExceptions([...holidayExceptions, { id: Date.now(), staffId: "", holidayName: "", date: "" }]);
-  const updHE = (i, f, v) => setHolidayExceptions(holidayExceptions.map((r, idx) => (idx === i ? { ...r, [f]: v } : r)));
+  const updHE = (i, f, v) =>
+    setHolidayExceptions((prev) =>
+      prev.map((r, idx) => {
+        if (idx !== i) return r;
+        if (typeof f === "object" && f !== null) return { ...r, ...f };
+        return { ...r, [f]: v };
+      })
+    );
   const rmHE = (i) => setHolidayExceptions(holidayExceptions.filter((_, idx) => idx !== i));
 
   const [notes, setNotes] = useState({ preschool: "", elementary: "" });
+  const [hydratedCycleId, setHydratedCycleId] = useState(null);
+
+  // Clear form when switching cycles, then hydrate if a draft exists
+  useEffect(() => {
+    if (!selectedPeriodId) return;
+    if (hydratedCycleId === String(selectedPeriodId)) return;
+    if (isDraftLoading) return;
+    if (cycleDraft && String(cycleDraft.payroll_cycle_id) !== String(selectedPeriodId)) return;
+
+    setChildCare([]);
+    setOtherDed([]);
+    setPto([]);
+    setBirthday([]);
+    setHoursToAdd([]);
+    setHolidayExceptions([]);
+    setNotes({ preschool: "", elementary: "" });
+
+    if (cycleDraft && String(cycleDraft.payroll_cycle_id) === String(selectedPeriodId)) {
+      const hydrated = hydrateFormFromDraft(cycleDraft);
+      if (hydrated) {
+        setChildCare(hydrated.childCare);
+        setOtherDed(hydrated.otherDed);
+        setPto(hydrated.pto);
+        setBirthday(hydrated.birthday);
+        setHoursToAdd(hydrated.hoursToAdd);
+        setHolidayExceptions(hydrated.holidayExceptions);
+        setNotes(hydrated.notes);
+      }
+    }
+
+    setHydratedCycleId(String(selectedPeriodId));
+  }, [selectedPeriodId, cycleDraft, hydratedCycleId, isDraftLoading]);
 
   const itemCount = childCare.length + otherDed.length + pto.length + birthday.length + hoursToAdd.length + holidayExceptions.length;
 
@@ -168,7 +212,7 @@ const PayrollPage = () => {
     };
   }, [directorOverview, itemCount, pto, displayHistory, staffs]);
 
-  const handleSubmit = async () => {
+  const buildPayrollFormData = () => {
     const formData = new FormData();
     formData.append("payroll_cycle_id", selectedPeriodId || "");
     formData.append("pto_used_ytd_percentage", stats.ptoPct || 0);
@@ -178,7 +222,6 @@ const PayrollPage = () => {
     const selectedStaffSet = new Set();
     let idx = 0;
 
-    // 1. Child care deductions
     childCare.forEach((r) => {
       if (!r.staffId) return;
       selectedStaffSet.add(r.staffId);
@@ -188,7 +231,6 @@ const PayrollPage = () => {
       idx++;
     });
 
-    // 2. Other deductions
     otherDed.forEach((r) => {
       if (!r.staffId) return;
       selectedStaffSet.add(r.staffId);
@@ -198,7 +240,6 @@ const PayrollPage = () => {
       idx++;
     });
 
-    // 3. PTO
     pto.forEach((r) => {
       if (!r.staffId) return;
       const rawDates = r.dates || (r.startDate ? [r.startDate] : []);
@@ -218,7 +259,6 @@ const PayrollPage = () => {
       idx++;
     });
 
-    // 4. Birthday / Extra Day Off
     birthday.forEach((r) => {
       if (!r.staffId) return;
       selectedStaffSet.add(r.staffId);
@@ -228,7 +268,6 @@ const PayrollPage = () => {
       idx++;
     });
 
-    // 5. ADP Hours
     hoursToAdd.forEach((r) => {
       if (!r.staffId) return;
       selectedStaffSet.add(r.staffId);
@@ -239,7 +278,6 @@ const PayrollPage = () => {
       idx++;
     });
 
-    // 6. Holiday exceptions
     holidayExceptions.forEach((r) => {
       if (!r.staffId) return;
       selectedStaffSet.add(r.staffId);
@@ -251,11 +289,22 @@ const PayrollPage = () => {
       idx++;
     });
 
-    // Total staff count selected for the payload
     formData.append("staff_count", selectedStaffSet.size);
+    return formData;
+  };
 
+  const handleSaveDraft = async () => {
+    if (!selectedPeriodId) return;
     try {
-      await apiSubmitPayroll(formData);
+      await apiSaveDraft(buildPayrollFormData());
+    } catch {
+      // Toast handled by hook
+    }
+  };
+
+  const handleSubmit = async () => {
+    try {
+      await apiSubmitPayroll(buildPayrollFormData());
       setShowSuccess(true);
       setTimeout(() => setShowSuccess(false), 4000);
       setChildCare([]);
@@ -265,6 +314,7 @@ const PayrollPage = () => {
       setHoursToAdd([]);
       setHolidayExceptions([]);
       setNotes({ preschool: "", elementary: "" });
+      setHydratedCycleId(null);
     } catch (err) {
       // Error handled by useSubmitPayroll hook toast
     }
@@ -486,6 +536,8 @@ const PayrollPage = () => {
                 onAdd={addHE}
                 onUpdate={updHE}
                 onRemove={rmHE}
+                periodStart={periodStart}
+                periodEnd={periodEnding}
               />
             </div>
             <PayrollNotesSection notes={notes} onChange={setNotes} />
@@ -493,6 +545,9 @@ const PayrollPage = () => {
               itemCount={itemCount}
               payrollDays={payrollDays}
               onSubmit={handleSubmit}
+              onSaveDraft={handleSaveDraft}
+              isSubmitting={isSubmitting}
+              isSavingDraft={isSavingDraft}
               disabled={
                 itemCount === 0 ||
                 !activePeriod ||

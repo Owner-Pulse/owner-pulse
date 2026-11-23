@@ -171,9 +171,10 @@ const StaffRosterTable = ({
               </thead>
               <tbody className="divide-y divide-gray-50">
                 {filtered.map((s, idx) => {
-                  const ptoUsed = s.pto_used ?? s.ptoUsed ?? 0;
-                  const remaining = s.remaining ?? (s.ptoAllowance ? s.ptoAllowance - ptoUsed : s.remaining_pto ?? 0);
-                  const usagePct = s.usage_percentage ?? (s.ptoAllowance ? Math.round((ptoUsed / s.ptoAllowance) * 100) : 0);
+                  const ptoUsed = s.pto_used ?? s.used_days ?? s.ptoUsed ?? 0;
+                  const allowance = s.pto_allowance ?? s.allowance_days ?? s.ptoAllowance ?? s.total_allowance_days ?? 10;
+                  const remaining = s.remaining_days ?? s.remaining ?? (allowance - ptoUsed);
+                  const usagePct = s.usage_percentage ?? (allowance > 0 ? Math.round((ptoUsed / allowance) * 100) : 0);
                   const isHigh = usagePct >= 70;
                   const name = s.name || "Staff Member";
                   const initials = name
@@ -200,7 +201,16 @@ const StaffRosterTable = ({
                           </div>
                         </div>
                       </td>
-                      <td className="py-3 px-2 text-gray-500">{s.role || "Teacher"}</td>
+                      <td className="py-3 px-2 text-gray-500">
+                        <div>{s.role || "Teacher"}</div>
+                        {(s.classroom_names_label || s.classroom_names?.length || s.primary_assignment) && (
+                          <div className="text-[10px] text-gray-400 mt-0.5 leading-snug">
+                            {s.classroom_names_label
+                              || (Array.isArray(s.classroom_names) ? s.classroom_names.join(" · ") : null)
+                              || s.primary_assignment}
+                          </div>
+                        )}
+                      </td>
                       <td className="py-3 px-2 text-center font-medium text-gray-900">{ptoUsed}</td>
                       <td className={`py-3 px-2 text-center font-medium ${isHigh ? "text-red-600" : "text-gray-900"}`}>{remaining}</td>
                       <td className="py-3 px-2">

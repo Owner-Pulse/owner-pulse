@@ -9,6 +9,7 @@ const DeleteConfirmationModal = ({
   onConfirm,
   title = "Delete Item",
   itemName = "",
+  description,
   confirmText = "Delete",
   isLoading = false,
 }) => {
@@ -33,7 +34,11 @@ const DeleteConfirmationModal = ({
               </div>
               <h3 className="text-lg font-bold text-gray-900 mb-2">{title}</h3>
               <p className="text-sm text-gray-500 mb-6">
-                Are you sure you want to delete {itemName ? <span className="font-semibold text-gray-700">"{itemName}"</span> : "this item"}? This action cannot be undone.
+                {description || (
+                  <>
+                    Are you sure you want to delete {itemName ? <span className="font-semibold text-gray-700">"{itemName}"</span> : "this item"}? This action cannot be undone.
+                  </>
+                )}
               </p>
               
               <div className="flex items-center gap-3 w-full">

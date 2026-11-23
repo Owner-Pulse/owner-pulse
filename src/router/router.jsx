@@ -38,6 +38,7 @@ import MaintenancePage from "@/pages/shared/maintenance/maintenance-page";
 import BudgetPage from "@/pages/shared/budget/budget-page";
 import WaitlistPage from "@/pages/shared/waitlist/waitlist-page";
 import PtoPage from "@/pages/shared/pto/pto-page";
+import SchoolClosuresPage from "@/pages/shared/school-closures/school-closures-page";
 import ProfilePage from "@/pages/shared/profile/profile-page";
 import SettingsPage from "@/pages/shared/settings/settings-page";
 import BillingPage from "@/pages/shared/billing/billing-page";
@@ -180,6 +181,10 @@ export const router = createBrowserRouter([
             element: <PtoPage />
           },
           {
+            path: 'school-closures',
+            element: <SchoolClosuresPage />
+          },
+          {
             path: 'profile',
             element: <ProfilePage />
           },
@@ -292,6 +297,10 @@ export const router = createBrowserRouter([
           {
             path: 'pto',
             element: <PtoPage />
+          },
+          {
+            path: 'school-closures',
+            element: <SchoolClosuresPage />
           },
           {
             path: 'profile',

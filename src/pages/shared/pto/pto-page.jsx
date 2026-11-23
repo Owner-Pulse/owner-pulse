@@ -43,7 +43,7 @@ const PtoPage = () => {
   const processedStaff = useMemo(() => {
     const list = (Array.isArray(staffList) ? staffList : []).map((s) => {
       const used = Number(s.used_days ?? s.pto_used ?? s.ptoUsed ?? s.used ?? 0);
-      const allowance = Number(s.allowance_days ?? s.pto_allowance ?? s.ptoAllowance ?? s.allowance ?? 10);
+      const allowance = Number(s.pto_allowance ?? s.allowance_days ?? s.ptoAllowance ?? s.allowance ?? 10);
       const remaining = Number(s.remaining_days ?? s.pto_remaining ?? s.remaining ?? (allowance - used));
       const usagePct = Number(s.usage_percentage ?? (allowance > 0 ? Math.round((used / allowance) * 100) : 0));
       const isHighUsage = Boolean(s.is_high_usage || s.is_warning || usagePct >= 70);

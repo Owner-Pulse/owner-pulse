@@ -69,5 +69,18 @@ export const ownerTaskAssignService = {
             throw error;
         }
     },
+
+    download_attachment: async (axiosInstance, taskId, attachmentId) => {
+        const response = await axiosInstance.get(
+            `/owner/task/${taskId}/attachments/${attachmentId}/download`,
+            { responseType: "blob" }
+        );
+        return response;
+    },
+
+    delete_attachment: async (axiosInstance, taskId, attachmentId) => {
+        const response = await axiosInstance.delete(`/owner/task/${taskId}/attachments/${attachmentId}`);
+        return response.data;
+    },
 };
 

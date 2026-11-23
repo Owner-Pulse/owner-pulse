@@ -19,9 +19,13 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import ConfirmationModal from "@/components/ui/ConfirmationModal";
 import { useInfiniteStudentsByClass, useUpdateStudent, useWithdrawFromClass } from "@/hooks/director-hook/student-manage.hook";
+import { useGetAllClassrooms } from "@/hooks/classroom/classroom.hook";
 import StudentDetailsModal from "../components/StudentDetailsModal";
 import toast from "react-hot-toast";
 import { todayYmd } from "@/lib/datetime";
+
+const classroomKey = (cls) => String(cls.id || cls.classroom_id || cls.procare_classroom_id || cls.name || cls.classroom_name);
+const classroomLabel = (cls) => cls.name || cls.classroom_name || `Classroom ${classroomKey(cls)}`;
 
 const containerVariants = {
   hidden: { opacity: 0, y: 15 },
@@ -61,6 +65,7 @@ const DirectorClassroomDetailPage = () => {
 
   const updateStudentMutation = useUpdateStudent();
   const withdrawFromClassMutation = useWithdrawFromClass();
+  const { classrooms: allClassrooms = [] } = useGetAllClassrooms();
 
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -81,6 +86,7 @@ const DirectorClassroomDetailPage = () => {
     dob: "",
     gender: "Male",
     classroom: "",
+    additionalClassrooms: [],
     status: "Active",
     enrollmentDate: "",
     allergies: "None",
@@ -170,13 +176,34 @@ const DirectorClassroomDetailPage = () => {
   const handleEditClick = (student) => {
     setCurrentStudent(student);
     const parentContact = student.emergency_parent_contact || {};
+    const existing = Array.isArray(student.classrooms) ? student.classrooms : [];
+    const primary = existing.find((c) => c.is_primary) || existing[0];
+    const primaryMatch = allClassrooms.find(
+      (c) =>
+        String(c.id) === String(primary?.id) ||
+        String(c.procare_classroom_id) === String(primary?.procare_classroom_id) ||
+        classroomLabel(c) === classroomName
+    );
+    const primaryKey = primaryMatch ? classroomKey(primaryMatch) : classroomKey({ name: classroomName });
+    const additional = existing
+      .filter((c) => !c.is_primary && String(c.id) !== String(primary?.id))
+      .map((c) => {
+        const match = allClassrooms.find(
+          (cls) =>
+            String(cls.id) === String(c.id) ||
+            String(cls.procare_classroom_id) === String(c.procare_classroom_id)
+        );
+        return match ? classroomKey(match) : String(c.id || c.name);
+      });
+
     setFormData({
       childId: String(student.child_id || student.procare_child_id || student.childId || student.id || ""),
       personId: String(student.person_id || student.personId || ""),
       name: student.student_name || student.name || "",
       dob: student.dob || student.date_of_birth || "",
       gender: student.gender || "Male",
-      classroom: classroomName,
+      classroom: primaryKey,
+      additionalClassrooms: additional,
       status: student.status || "Active",
       enrollmentDate: student.started || student.start_date || student.enrollmentDate || todayYmd(),
       parent: parentContact.parent_name || student.parent || "",
@@ -191,12 +218,23 @@ const DirectorClassroomDetailPage = () => {
     e.preventDefault();
     const enrolmentId = currentStudent?.child_id || currentStudent?.id;
 
+    const matchByKey = (key) =>
+      allClassrooms.find((c) => classroomKey(c) === String(key) || classroomLabel(c) === key);
+    const primary = matchByKey(formData.classroom);
+    const classroomIds = [primary, ...(formData.additionalClassrooms || []).map(matchByKey)]
+      .filter(Boolean)
+      .map((c) => c.id || c.classroom_id || c.procare_classroom_id)
+      .filter(Boolean);
+
     updateStudentMutation.mutate({
       enrolment_id: enrolmentId,
       procare_child_id: Number(formData.childId),
       student_full_name: formData.name,
       date_of_birth: formData.dob,
       gender: formData.gender,
+      classroom_id: primary?.id || undefined,
+      primary_classroom_id: primary?.id || undefined,
+      classroom_ids: classroomIds.length ? classroomIds : undefined,
       enrollment_status: formData.status,
       enrollment_date: formData.enrollmentDate,
       medical_alerts: formData.allergies,
@@ -351,6 +389,9 @@ const DirectorClassroomDetailPage = () => {
                   {filteredStudents.length > 0 ? (
                     filteredStudents.map((student, idx) => {
                       const studentName = student.student_name || student.name || "Unknown";
+                      const multiClassLabel =
+                        student.classroom_names_label ||
+                        (Array.isArray(student.classroom_names) ? student.classroom_names.join(" · ") : null);
                       const childId = student.child_id || student.procare_child_id || student.childId || "—";
                       const personId = student.person_id || student.personId || "—";
                       const dob = student.dob || student.date_of_birth || "—";
@@ -380,6 +421,9 @@ const DirectorClassroomDetailPage = () => {
                             <span className="text-[10px] text-gray-455 block font-medium">
                               Child ID: {childId} {personId !== "—" ? `· Person ID: ${personId}` : ""}
                             </span>
+                            {multiClassLabel && (
+                              <span className="text-[10px] text-[#1E3A5F]/80 block mt-0.5">{multiClassLabel}</span>
+                            )}
                             <span className="text-[10px] text-gray-400">DOB: {dob} · Started: {startDate}</span>
                           </td>
                           <td className="py-3 px-2 text-center">
@@ -581,13 +625,25 @@ const DirectorClassroomDetailPage = () => {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="text-[10px] font-bold text-gray-500 uppercase block mb-1">Primary Classroom</label>
-                    <input 
-                      type="text" 
-                      required 
+                    <select
+                      required
                       value={formData.classroom}
-                      onChange={(e) => setFormData(prev => ({ ...prev, classroom: e.target.value }))}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                    />
+                      onChange={(e) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          classroom: e.target.value,
+                          additionalClassrooms: (prev.additionalClassrooms || []).filter((k) => k !== e.target.value),
+                        }))
+                      }
+                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    >
+                      <option value="">Select Classroom</option>
+                      {allClassrooms.map((cls) => (
+                        <option key={classroomKey(cls)} value={classroomKey(cls)}>
+                          {classroomLabel(cls)}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                   <div>
                     <label className="text-[10px] font-bold text-gray-500 uppercase block mb-1">Enrollment Status</label>
@@ -601,6 +657,38 @@ const DirectorClassroomDetailPage = () => {
                       <option>Pre-Registered</option>
                       <option>Withdrawn</option>
                     </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-[10px] font-bold text-gray-500 uppercase block mb-1.5">Additional Classrooms</label>
+                  <div className="max-h-28 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-2 space-y-1">
+                    {allClassrooms
+                      .filter((cls) => classroomKey(cls) !== formData.classroom)
+                      .map((cls) => {
+                        const key = classroomKey(cls);
+                        return (
+                          <label key={key} className="flex items-center gap-2 px-2 py-1 rounded-lg hover:bg-white cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={(formData.additionalClassrooms || []).includes(key)}
+                              onChange={() =>
+                                setFormData((prev) => {
+                                  const list = prev.additionalClassrooms || [];
+                                  return {
+                                    ...prev,
+                                    additionalClassrooms: list.includes(key)
+                                      ? list.filter((k) => k !== key)
+                                      : [...list, key],
+                                  };
+                                })
+                              }
+                              className="rounded border-slate-300 text-[#1E3A5F]"
+                            />
+                            <span className="text-xs text-slate-700">{classroomLabel(cls)}</span>
+                          </label>
+                        );
+                      })}
                   </div>
                 </div>
 

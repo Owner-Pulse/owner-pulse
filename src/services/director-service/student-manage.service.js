@@ -8,6 +8,13 @@ export const directorStudentManageService = {
         }
     },
 
+    searchStudentsGlobal: async (axiosInstance, params = {}) => {
+        const response = await axiosInstance.get("/director/students/search", {
+            params: { q: params.q || "", per_page: params.per_page || 25 },
+        });
+        return response.data;
+    },
+
     getStudentDataByType: async (axiosInstance, params) => {
         try {
             const response = await axiosInstance.get(`/director/students/tabs?page=${params?.page}&type=${params?.type}&per_page=${params?.per_page}`);

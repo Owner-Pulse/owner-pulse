@@ -12,6 +12,8 @@ import {
   Clock,
   ChevronDown,
   ChevronUp,
+  Paperclip,
+  Download,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -25,6 +27,10 @@ import { useGetTaskComments, usePostTaskComment } from "@/hooks/task-comment.hoo
 import { useGetUser } from "@/hooks/auth/user-details.hook";
 import EscalationSummary from "@/components/EscalationSummary";
 import { formatDate, formatDateTime } from "@/lib/datetime";
+import { axiosPrivate } from "@/lib/axios.private";
+import { ownerTaskAssignService } from "@/services/owner-service/task-assign.service";
+import { directorTaskAssignService } from "@/services/director-service/task-assign.service";
+import toast from "react-hot-toast";
 
 const itemVariants = {
   hidden: { opacity: 0, y: 20 },
@@ -417,6 +423,45 @@ const TaskCardInner = ({
             </div>
 
             {task.raw?.escalation && <EscalationSummary escalation={task.raw.escalation} className="mt-3" />}
+
+            {Array.isArray(task.raw?.attachments) && task.raw.attachments.length > 0 && (
+              <div className="mt-3 pt-3 border-t border-slate-100">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-2 flex items-center gap-1">
+                  <Paperclip size={11} /> Attachments ({task.raw.attachments.length})
+                </p>
+                <ul className="space-y-1.5">
+                  {task.raw.attachments.map((att) => (
+                    <li key={att.id} className="flex items-center justify-between gap-2 text-xs bg-slate-50 rounded-lg px-2.5 py-1.5">
+                      <span className="truncate text-gray-700 font-medium">{att.original_filename}</span>
+                      <button
+                        type="button"
+                        className="shrink-0 inline-flex items-center gap-1 text-[#1E3A5F] hover:underline font-semibold"
+                        onClick={async () => {
+                          try {
+                            const axiosInstance = axiosPrivate();
+                            const svc = currentRole === "director" ? directorTaskAssignService : ownerTaskAssignService;
+                            const res = await svc.download_attachment(axiosInstance, task.id, att.id);
+                            const blob = new Blob([res.data], { type: att.mime_type || res.headers?.["content-type"] });
+                            const url = window.URL.createObjectURL(blob);
+                            const a = document.createElement("a");
+                            a.href = url;
+                            a.download = att.original_filename || "attachment";
+                            document.body.appendChild(a);
+                            a.click();
+                            a.remove();
+                            window.URL.revokeObjectURL(url);
+                          } catch {
+                            toast.error("Failed to download attachment");
+                          }
+                        }}
+                      >
+                        <Download size={12} /> Download
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             <InlineTaskComments
               taskId={task.id}

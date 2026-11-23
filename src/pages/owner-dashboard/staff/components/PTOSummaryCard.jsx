@@ -103,8 +103,8 @@ const PTOSummaryCard = ({ ptoSummary, staffList = [], pagination, onLoadMore, is
             className="max-h-95 overflow-y-auto pr-1 space-y-2.5"
           >
             {filteredStaff.map((s, idx) => {
-              const used = s.used_days ?? s.ptoUsed ?? 0;
-              const allowance = s.allowance_days ?? s.ptoAllowance ?? 10;
+              const used = s.used_days ?? s.pto_used ?? s.ptoUsed ?? 0;
+              const allowance = s.pto_allowance ?? s.allowance_days ?? s.ptoAllowance ?? 10;
               const remaining = s.remaining_days ?? s.remaining ?? (allowance - used);
               const usagePct = s.usage_percentage ?? (allowance > 0 ? Math.round((used / allowance) * 100) : 0);
               const isHigh = s.is_warning || usagePct >= 70;

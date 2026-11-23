@@ -123,9 +123,14 @@ export const useDeleteDocumentVault = (role) => {
 
   const mutation = useMutation({
     mutationFn: (id) => documentVaultService.remove(axiosInstance, role, id),
-    onSuccess: () => {
-      toast.success("Document deleted.");
+    onSuccess: (data) => {
+      if (data?.data?.pending_approval) {
+        toast.success(data?.message || "Delete request sent for owner approval.");
+      } else {
+        toast.success("Document deleted.");
+      }
       invalidate(queryClient);
+      queryClient.invalidateQueries({ queryKey: ["document-vault-delete-requests"] });
     },
     onError: (error) => {
       toast.error(error?.response?.data?.message || "Delete failed.");
@@ -133,4 +138,51 @@ export const useDeleteDocumentVault = (role) => {
   });
 
   return { remove: mutation.mutateAsync, isPending: mutation.isPending };
+};
+
+export const useDocumentVaultDeleteRequests = (enabled = true) => {
+  const axiosInstance = axiosPrivate();
+  const { data, isLoading, refetch } = useQuery({
+    queryKey: ["document-vault-delete-requests", "pending"],
+    queryFn: () => documentVaultService.listDeleteRequests(axiosInstance, { status: "pending" }),
+    enabled,
+  });
+  return {
+    requests: data?.data || [],
+    isLoading,
+    refetch,
+  };
+};
+
+export const useApproveVaultDeleteRequest = () => {
+  const queryClient = useQueryClient();
+  const axiosInstance = axiosPrivate();
+  const mutation = useMutation({
+    mutationFn: (id) => documentVaultService.approveDeleteRequest(axiosInstance, id),
+    onSuccess: () => {
+      toast.success("Delete approved. Document removed.");
+      invalidate(queryClient);
+      queryClient.invalidateQueries({ queryKey: ["document-vault-delete-requests"] });
+    },
+    onError: (error) => {
+      toast.error(error?.response?.data?.message || "Approve failed.");
+    },
+  });
+  return { approve: mutation.mutateAsync, isPending: mutation.isPending };
+};
+
+export const useRejectVaultDeleteRequest = () => {
+  const queryClient = useQueryClient();
+  const axiosInstance = axiosPrivate();
+  const mutation = useMutation({
+    mutationFn: ({ id, notes }) => documentVaultService.rejectDeleteRequest(axiosInstance, id, notes),
+    onSuccess: () => {
+      toast.success("Delete request rejected.");
+      queryClient.invalidateQueries({ queryKey: ["document-vault-delete-requests"] });
+    },
+    onError: (error) => {
+      toast.error(error?.response?.data?.message || "Reject failed.");
+    },
+  });
+  return { reject: mutation.mutateAsync, isPending: mutation.isPending };
 };
