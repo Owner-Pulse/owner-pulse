@@ -225,23 +225,17 @@ const DocumentVaultListPage = () => {
   };
 
   const orderedDocuments = useMemo(() => {
-    // expired (most overdue first) → expiring soonest → later → no expiry last
-    const rank = (doc) => {
-      const status = classify(doc);
-      const title = (doc.title || "").toLowerCase();
-      if (status.key === "expired") return [0, status.days ?? 0, title]; // most overdue = most negative days first
-      if (status.days != null) return [1, status.days, title]; // soonest expiry first
-      if (status.key === "no_file") return [2, 0, title];
-      return [3, 0, title]; // no expiry last
-    };
+    // Soonest expiry first, latest expiry last. No expiry at the end.
+    // Ignore confidentiality and CURRENT / NO FILE / ON FILE labels for ordering.
     const compare = (a, b) => {
-      const left = rank(a);
-      const right = rank(b);
-      for (let i = 0; i < left.length; i += 1) {
-        if (left[i] < right[i]) return -1;
-        if (left[i] > right[i]) return 1;
-      }
-      return 0;
+      const aDays = a.expiry_date ? daysBetween(todayYmd(), a.expiry_date) : null;
+      const bDays = b.expiry_date ? daysBetween(todayYmd(), b.expiry_date) : null;
+      const aHas = aDays != null;
+      const bHas = bDays != null;
+      if (aHas && !bHas) return -1;
+      if (!aHas && bHas) return 1;
+      if (aHas && bHas && aDays !== bDays) return aDays - bDays;
+      return String(a.title || "").localeCompare(String(b.title || ""), undefined, { sensitivity: "base" });
     };
     const visible = documents.filter((doc) => {
       if (shelfId && String(doc.category?.id || "") !== String(shelfId)) return false;
