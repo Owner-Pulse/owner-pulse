@@ -205,7 +205,7 @@ const StudentManagementPage = () => {
         procare_classroom_id: primary?.procare_classroom_id || primary?.id || undefined,
         primary_classroom_id: primary?.id || primary?.classroom_id || undefined,
         classroom_ids: classroomIds.length ? classroomIds : undefined,
-        enrollment_status: submittedData.status,
+        enrollment_status: submittedData.status || "active",
         enrollment_date: submittedData.enrollmentDate,
         medical_alerts: submittedData.allergies,
         parent_name: submittedData.parent,
@@ -217,9 +217,8 @@ const StudentManagementPage = () => {
           toast.success(`Successfully enrolled ${submittedData.name}!`);
           setShowForm(null);
         },
-        onError: () => {
-          toast.success(`Registered ${submittedData.name}`);
-          setShowForm(null);
+        onError: (err) => {
+          toast.error(err?.response?.data?.message || "Enrollment did not save. Check the classroom and try again.");
         },
       }
     );

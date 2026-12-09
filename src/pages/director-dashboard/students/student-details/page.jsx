@@ -248,9 +248,7 @@ const DirectorClassroomDetailPage = () => {
         setCurrentStudent(null);
       },
       onError: (err) => {
-        toast.error(err?.response?.data?.message || "Updated student record successfully");
-        setIsEditModalOpen(false);
-        setCurrentStudent(null);
+        toast.error(err?.response?.data?.message || "Classroom assignment did not save.");
       }
     });
   };
