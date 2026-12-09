@@ -22,6 +22,7 @@ export const hydrateFormFromDraft = (draft) => {
   const birthday = [];
   const hoursToAdd = [];
   const holidayExceptions = [];
+  const holidayPay = [];
   let uid = Date.now();
 
   const nextId = () => {
@@ -66,6 +67,16 @@ export const hydrateFormFromDraft = (draft) => {
         holidayName: item.category_tag || "",
         date: item.date || item.start_date || "",
       });
+    } else if (type === "holiday_pay") {
+      const date = item.date || item.start_date;
+      const label = item.category_tag || "Holiday Pay";
+      let group = holidayPay.find((row) => row.label === label);
+      if (!group) {
+        group = { id: nextId(), staffIds: [], dates: [], label };
+        holidayPay.push(group);
+      }
+      if (staffId && !group.staffIds.includes(staffId)) group.staffIds.push(staffId);
+      if (date && !group.dates.includes(date)) group.dates.push(date);
     }
   });
 
@@ -78,6 +89,7 @@ export const hydrateFormFromDraft = (draft) => {
     birthday,
     hoursToAdd,
     holidayExceptions,
+    holidayPay,
     notes: {
       preschool: draft.preschool_notes || "",
       elementary: draft.elementary_notes || "",

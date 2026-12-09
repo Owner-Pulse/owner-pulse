@@ -20,6 +20,7 @@ import PTOSection from "./components/PTOSection";
 import BirthdaySection from "./components/BirthdaySection";
 import HoursToAddSection from "./components/HoursToAddSection";
 import HolidayExceptionsSection from "./components/HolidayExceptionsSection";
+import HolidayPaySection from "./components/HolidayPaySection";
 import PayrollNotesSection from "./components/PayrollNotesSection";
 import SubmitSection from "./components/SubmitSection";
 import PayrollHistoryCard from "./components/PayrollHistoryCard";
@@ -40,6 +41,7 @@ import { useGetAllStaffs } from "@/hooks/classroom/classroom.hook";
 import { getStaffName, getStaffId } from "@/pages/owner-dashboard/classrooms/components/SearchableStaffSelect";
 import { daysBetween as calendarDaysBetween, daysFromToday, formatDate } from "@/lib/datetime";
 import { hydrateFormFromDraft } from "@/utils/payroll-storage";
+import { useGetSchoolClosures } from "@/hooks/school-closure.hook";
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -145,7 +147,19 @@ const PayrollPage = () => {
   const rmHTA = (i) => setHoursToAdd(hoursToAdd.filter((_, idx) => idx !== i));
 
   const [holidayExceptions, setHolidayExceptions] = useState([]);
+  const [holidayPay, setHolidayPay] = useState([]);
+  const [draftStatus, setDraftStatus] = useState("");
   const addHE = () => setHolidayExceptions([...holidayExceptions, { id: Date.now(), staffId: "", holidayName: "", date: "" }]);
+  const addHolidayPay = () => setHolidayPay([...holidayPay, { id: Date.now(), staffIds: [], dates: [], label: "Holiday Pay" }]);
+  const updHolidayPay = (i, f, v) =>
+    setHolidayPay((prev) =>
+      prev.map((row, idx) => {
+        if (idx !== i) return row;
+        if (typeof f === "object" && f !== null) return { ...row, ...f };
+        return { ...row, [f]: v };
+      })
+    );
+  const rmHolidayPay = (i) => setHolidayPay(holidayPay.filter((_, idx) => idx !== i));
   const updHE = (i, f, v) =>
     setHolidayExceptions((prev) =>
       prev.map((r, idx) => {
@@ -172,6 +186,7 @@ const PayrollPage = () => {
     setBirthday([]);
     setHoursToAdd([]);
     setHolidayExceptions([]);
+    setHolidayPay([]);
     setNotes({ preschool: "", elementary: "" });
 
     if (cycleDraft && String(cycleDraft.payroll_cycle_id) === String(selectedPeriodId)) {
@@ -183,6 +198,7 @@ const PayrollPage = () => {
         setBirthday(hydrated.birthday);
         setHoursToAdd(hydrated.hoursToAdd);
         setHolidayExceptions(hydrated.holidayExceptions);
+        setHolidayPay(hydrated.holidayPay || []);
         setNotes(hydrated.notes);
       }
     }
@@ -190,7 +206,23 @@ const PayrollPage = () => {
     setHydratedCycleId(String(selectedPeriodId));
   }, [selectedPeriodId, cycleDraft, hydratedCycleId, isDraftLoading]);
 
-  const itemCount = childCare.length + otherDed.length + pto.length + birthday.length + hoursToAdd.length + holidayExceptions.length;
+  const itemCount = childCare.length + otherDed.length + pto.length + birthday.length + hoursToAdd.length + holidayExceptions.length + holidayPay.length;
+
+  const closureYear = periodStart ? Number(String(periodStart).slice(0, 4)) : null;
+  const { closures: periodClosureSource } = useGetSchoolClosures("director", closureYear, { enabled: Boolean(closureYear) });
+  const payPeriodClosures = useMemo(() => {
+    return (periodClosureSource || []).filter((c) => c?.is_enabled && c?.date && (!periodStart || c.date >= periodStart) && (!periodEnding || c.date <= periodEnding));
+  }, [periodClosureSource, periodStart, periodEnding]);
+
+  useEffect(() => {
+    if (!selectedPeriodId || hydratedCycleId !== String(selectedPeriodId)) return;
+    const timer = setTimeout(() => {
+      handleSaveDraft(true);
+    }, 1500);
+    return () => clearTimeout(timer);
+    // Autosave the open draft as the director adds to it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [childCare, otherDed, pto, birthday, hoursToAdd, holidayExceptions, holidayPay, notes, selectedPeriodId, hydratedCycleId]);
 
   const stats = useMemo(() => {
     const metrics = directorOverview?.metrics;
@@ -289,16 +321,31 @@ const PayrollPage = () => {
       idx++;
     });
 
+    holidayPay.forEach((r) => {
+      const staffIds = (r.staffIds || []).filter(Boolean);
+      const dates = (r.dates || []).filter(Boolean);
+      if (!staffIds.length || !dates.length) return;
+      staffIds.forEach((id) => selectedStaffSet.add(id));
+      formData.append(`items[${idx}][item_type]`, "holiday_pay");
+      formData.append(`items[${idx}][category_tag]`, r.label || "Holiday Pay");
+      formData.append(`items[${idx}][hours]`, dates.length * 8);
+      staffIds.forEach((id) => formData.append(`items[${idx}][staff_ids][]`, id));
+      dates.forEach((d) => formData.append(`items[${idx}][dates][]`, d));
+      idx++;
+    });
+
     formData.append("staff_count", selectedStaffSet.size);
     return formData;
   };
 
-  const handleSaveDraft = async () => {
+  const handleSaveDraft = async (silent = false) => {
+    const quiet = silent === true;
     if (!selectedPeriodId) return;
     try {
-      await apiSaveDraft(buildPayrollFormData());
+      await apiSaveDraft(quiet ? { body: buildPayrollFormData(), silent: true } : buildPayrollFormData());
+      if (quiet) setDraftStatus("Draft saved");
     } catch {
-      // Toast handled by hook
+      if (quiet) setDraftStatus("Draft not saved");
     }
   };
 
@@ -313,6 +360,7 @@ const PayrollPage = () => {
       setBirthday([]);
       setHoursToAdd([]);
       setHolidayExceptions([]);
+      setHolidayPay([]);
       setNotes({ preschool: "", elementary: "" });
       setHydratedCycleId(null);
     } catch (err) {
@@ -529,6 +577,16 @@ const PayrollPage = () => {
             </div>
             <div className="relative z-[20]">
               <HoursToAddSection rows={hoursToAdd} onAdd={addHTA} onUpdate={updHTA} onRemove={rmHTA} />
+            </div>
+            <div className="relative z-[15]">
+              <HolidayPaySection
+                rows={holidayPay}
+                closures={payPeriodClosures}
+                onAdd={addHolidayPay}
+                onUpdate={updHolidayPay}
+                onRemove={rmHolidayPay}
+              />
+              {draftStatus && <p className="mt-2 text-xs font-semibold text-[#2F6042]">{draftStatus}. You can keep adding and submit later.</p>}
             </div>
             <div className="relative z-[10]">
               <HolidayExceptionsSection

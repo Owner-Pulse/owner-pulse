@@ -18,7 +18,7 @@ const EnrollStudentForm = ({ onAdd, onClose, displayClassrooms = [], isLoading =
     parent: "",
     phone: "",
     email: "",
-    status: "",
+    status: "active",
     enrollmentDate: "",
     allergies: "",
   });

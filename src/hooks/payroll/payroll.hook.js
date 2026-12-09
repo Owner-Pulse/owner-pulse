@@ -291,13 +291,16 @@ export const useSavePayrollDraft = () => {
 
   const { mutateAsync: saveDraft, isPending, isError, error } = useMutation({
     mutationKey: ["save-payroll-draft"],
-    mutationFn: (body) => {
+    mutationFn: (input) => {
       const axiosInstance = axiosPrivate();
+      const body = input?.body ?? input;
       return payrollService.saveDraft(axiosInstance, body);
     },
-    onSuccess: (res) => {
-      queryClient.invalidateQueries({ queryKey: ["director-payroll-draft"] });
-      toast.success(res?.message ?? "Payroll draft saved.");
+    onSuccess: (res, input) => {
+      if (!input?.silent) {
+        queryClient.invalidateQueries({ queryKey: ["director-payroll-draft"] });
+        toast.success(res?.message ?? "Payroll draft saved.");
+      }
     },
     onError: (err) => {
       toast.error(err?.response?.data?.message ?? "Failed to save payroll draft.");
