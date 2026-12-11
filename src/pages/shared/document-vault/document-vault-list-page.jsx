@@ -460,7 +460,7 @@ const DocumentVaultListPage = () => {
 
       <div className="grid gap-4 border-t border-gray-200 pt-4 text-xs leading-relaxed text-gray-500 md:grid-cols-3">
         <p className="md:border-r md:border-gray-200 md:pr-4">
-          <span className="font-semibold text-gray-700">Edit / Delete on every card you can change.</span> Directors can edit non-confidential docs. Deleting an owner-uploaded file sends an approval request instead of removing it immediately. Max upload size is 100 MB.
+          <span className="font-semibold text-gray-700">Edit / Delete on every card you can change.</span> Directors can edit non-confidential docs. Deleting an owner-uploaded file sends an approval request instead of removing it immediately.
         </p>
         <p className="md:border-r md:border-gray-200 md:pr-4">
           <span className="font-semibold text-violet-700">Purple “On file” cards</span> have no expiry date. Every other card shows the expiry date and the countdown in days.

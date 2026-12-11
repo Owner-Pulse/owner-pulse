@@ -1,3 +1,14 @@
+const fileTransfer = {
+  timeout: 0,
+  maxBodyLength: Infinity,
+  maxContentLength: Infinity,
+  transformRequest: [(data, headers) => {
+    if (headers?.delete) headers.delete("Content-Type");
+    else if (headers) delete headers["Content-Type"];
+    return data;
+  }],
+};
+
 export const documentVaultService = {
   getCategories: async (axiosInstance, role) => {
     const response = await axiosInstance.get(`/${role}/document-vault/categories`);
@@ -20,21 +31,21 @@ export const documentVaultService = {
   },
 
   getFile: async (axiosInstance, role, id) => {
-    const response = await axiosInstance.get(`/${role}/document-vault/${id}/file`, { responseType: "blob" });
+    const response = await axiosInstance.get(`/${role}/document-vault/${id}/file`, {
+      responseType: "blob",
+      timeout: 0,
+      maxContentLength: Infinity,
+    });
     return response.data;
   },
 
   upload: async (axiosInstance, role, formData) => {
-    const response = await axiosInstance.post(`/${role}/document-vault`, formData, {
-      headers: { "Content-Type": "multipart/form-data" },
-    });
+    const response = await axiosInstance.post(`/${role}/document-vault`, formData, fileTransfer);
     return response.data;
   },
 
   update: async (axiosInstance, role, id, formData) => {
-    const response = await axiosInstance.post(`/${role}/document-vault/${id}`, formData, {
-      headers: { "Content-Type": "multipart/form-data" },
-    });
+    const response = await axiosInstance.post(`/${role}/document-vault/${id}`, formData, fileTransfer);
     return response.data;
   },
 
