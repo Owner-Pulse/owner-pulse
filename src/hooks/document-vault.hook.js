@@ -68,6 +68,7 @@ export const useDocumentVaultFile = (role, id, enabled = true) => {
     queryKey: ["document-vault", role, "file", String(id)],
     queryFn: () => documentVaultService.getFile(axiosInstance, role, id),
     enabled: enabled && !!role && !!id,
+    retry: false,
     staleTime: 5 * 60 * 1000,
   });
   return { blob: data, isLoading, isError };

@@ -34,10 +34,10 @@ export const VaultFilePanel = ({ role, documentId, mimeType, name, className = "
 
   const previewBlob = useMemo(() => {
     if (!blob) return null;
-    if (isPdf && blob.type !== "application/pdf") return new Blob([blob], { type: "application/pdf" });
-    if (isImage && mimeType && blob.type !== mimeType) return new Blob([blob], { type: mimeType });
-    if (isVideo && mimeType && blob.type !== mimeType) return new Blob([blob], { type: mimeType });
-    if (isAudio && mimeType && blob.type !== mimeType) return new Blob([blob], { type: mimeType });
+    if (isPdf && blob.type !== "application/pdf") return blob.slice(0, blob.size, "application/pdf");
+    if (isImage && mimeType && blob.type !== mimeType) return blob.slice(0, blob.size, mimeType);
+    if (isVideo && mimeType && blob.type !== mimeType) return blob.slice(0, blob.size, mimeType);
+    if (isAudio && mimeType && blob.type !== mimeType) return blob.slice(0, blob.size, mimeType);
     return blob;
   }, [blob, isPdf, isImage, isVideo, isAudio, mimeType]);
   const url = useObjectUrl(previewBlob);
@@ -65,7 +65,7 @@ export const VaultFilePanel = ({ role, documentId, mimeType, name, className = "
     };
   }, [blob, kind]);
 
-  const canExpand = Boolean(url && (isPdf || isImage || isVideo || isAudio || kind === "file" || rich?.html || rich?.text));
+  const canExpand = Boolean(url && (isPdf || isImage || isVideo || isAudio || kind === "file" || rich?.html || rich?.text || richError));
 
   useEffect(() => {
     if (!expanded) return undefined;
@@ -107,6 +107,9 @@ export const VaultFilePanel = ({ role, documentId, mimeType, name, className = "
           {rich.note && <p className="mt-2 text-center text-[11px] text-gray-400">{rich.note}</p>}
         </div>
       )}
+      {url && richError && (
+        <iframe title={name || "File preview"} src={url} className="pointer-events-none h-[70vh] w-full rounded-lg border border-gray-200 bg-white" />
+      )}
     </>
   );
 
@@ -146,14 +149,6 @@ export const VaultFilePanel = ({ role, documentId, mimeType, name, className = "
         {url && RICH.has(kind) && !rich && !richError && (
           <p className="text-sm text-gray-500">Preparing preview…</p>
         )}
-        {url && richError && (
-          <div className="text-center">
-            <p className="text-sm text-gray-600">{richError}</p>
-            <a href={url} download={name || "document"} className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-brand-600 hover:underline">
-              <Download className="w-4 h-4" /> Download file
-            </a>
-          </div>
-        )}
       </div>
 
       {expanded && url && createPortal(
@@ -187,7 +182,7 @@ export const VaultFilePanel = ({ role, documentId, mimeType, name, className = "
             {rich?.text && (
               <div className="mx-auto h-full max-w-3xl overflow-auto whitespace-pre-wrap rounded-lg bg-white px-8 py-6 text-sm leading-relaxed text-gray-800">{rich.text}</div>
             )}
-            {kind === "file" && (
+            {(kind === "file" || richError) && (
               <iframe title={name || "File preview"} src={url} sandbox="" className="h-full w-full rounded-lg bg-white" />
             )}
           </div>
